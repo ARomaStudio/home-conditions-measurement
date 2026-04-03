@@ -1,0 +1,36 @@
+"""
+Central configuration. Edit this file to change thresholds, ports, and email settings.
+"""
+
+# --- Sensor ---
+SERIAL_PORT = "/dev/ttyAMA0"
+SERIAL_BAUDRATE = 9600
+POLL_INTERVAL_SECONDS = 60
+
+# --- Database ---
+DB_PATH = "air_quality.db"
+RETENTION_DAYS = 62          # readings older than this are deleted automatically
+
+# --- Alert thresholds (μg/m³, atmospheric concentrations) ---
+# Based on WHO 2021 Air Quality Guidelines (annual averages).
+# PM1.0 has no official WHO limit; 5 μg/m³ is used as an ultrafine-hazard threshold.
+THRESHOLDS = {
+    "pm1_0_atm": 1.0,
+    "pm2_5_atm": 5.0,
+    "pm10_atm": 15.0,
+}
+
+# Minimum time between alert messages for the same metric (seconds).
+# Prevents message flooding when a sensor is stuck above threshold.
+ALERT_COOLDOWN_SECONDS = 3600   # 1 hour
+
+# --- Telegram ---
+# Set via environment variables:
+#   export TELEGRAM_BOT_TOKEN="123456:ABC-your-token"
+#   export TELEGRAM_CHAT_ID="your-chat-id"
+#
+# How to get these:
+#   1. Message @BotFather on Telegram → /newbot → copy the token
+#   2. Message your new bot, then open:
+#      https://api.telegram.org/bot<TOKEN>/getUpdates
+#      and copy the "id" field from the "chat" object
