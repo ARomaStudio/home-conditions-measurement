@@ -149,33 +149,42 @@ def _make_chart(title, timestamps, values, threshold, color):
 # Telegram sender
 # ---------------------------------------------------------------------------
 
+def _get_chat_ids():
+    ids = list(config.TELEGRAM_CHAT_IDS)
+    env_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if env_id and env_id not in ids:
+        ids.append(env_id)
+    return ids
+
+
 def _send_photo(image_buf, caption):
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
+    chat_ids = _get_chat_ids()
 
-    if not token or not chat_id:
-        logger.error("Cannot send report: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set.")
+    if not token or not chat_ids:
+        logger.error("Cannot send report: TELEGRAM_BOT_TOKEN not set or no chat IDs configured.")
         return
 
-    boundary = uuid.uuid4().hex
-    body = _build_multipart(boundary, chat_id, caption, image_buf.read())
-
+    image_data = image_buf.read()
     url = "https://api.telegram.org/bot%s/sendPhoto" % token
-    req = urllib2.Request(
-        url,
-        data=body,
-        headers={"Content-Type": "multipart/form-data; boundary=%s" % boundary},
-    )
 
-    try:
-        resp = urllib2.urlopen(req, timeout=30)
-        if resp.getcode() == 200:
-            logger.debug("Photo delivered (caption: %s)", caption)
-        else:
-            logger.error("Telegram API returned status %d", resp.getcode())
-        resp.close()
-    except urllib2.URLError as exc:
-        logger.error("Failed to send report photo: %s", exc)
+    for chat_id in chat_ids:
+        boundary = uuid.uuid4().hex
+        body = _build_multipart(boundary, chat_id, caption, image_data)
+        req = urllib2.Request(
+            url,
+            data=body,
+            headers={"Content-Type": "multipart/form-data; boundary=%s" % boundary},
+        )
+        try:
+            resp = urllib2.urlopen(req, timeout=30)
+            if resp.getcode() == 200:
+                logger.debug("Photo delivered to chat %s (caption: %s)", chat_id, caption)
+            else:
+                logger.error("Telegram API returned status %d for chat %s", resp.getcode(), chat_id)
+            resp.close()
+        except urllib2.URLError as exc:
+            logger.error("Failed to send report photo to chat %s: %s", chat_id, exc)
 
 
 def _build_multipart(boundary, chat_id, caption, image_data):

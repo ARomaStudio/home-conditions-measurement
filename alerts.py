@@ -68,39 +68,47 @@ def check_and_alert(data):
         _last_alert_sent[key] = now
 
 
+def _get_chat_ids():
+    ids = list(config.TELEGRAM_CHAT_IDS)
+    env_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if env_id and env_id not in ids:
+        ids.append(env_id)
+    return ids
+
+
 def _send_telegram(breaches, data, timestamp):
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
+    chat_ids = _get_chat_ids()
 
-    if not token or not chat_id:
+    if not token or not chat_ids:
         logger.error(
-            "Cannot send alert: TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set."
+            "Cannot send alert: TELEGRAM_BOT_TOKEN not set or no chat IDs configured."
         )
         return
 
     text = _build_message(breaches, data, timestamp)
     url = "https://api.telegram.org/bot%s/sendMessage" % token
-    payload = json.dumps({
-        "chat_id": chat_id,
-        "text": text,
-        "parse_mode": "HTML",
-    })
 
-    req = urllib2.Request(
-        url,
-        data=payload,
-        headers={"Content-Type": "application/json"},
-    )
-
-    try:
-        resp = urllib2.urlopen(req, timeout=10)
-        if resp.getcode() == 200:
-            logger.info("Telegram alert sent to chat %s", chat_id)
-        else:
-            logger.error("Telegram API returned status %d", resp.getcode())
-        resp.close()
-    except urllib2.URLError as exc:
-        logger.error("Failed to send Telegram alert: %s", exc)
+    for chat_id in chat_ids:
+        payload = json.dumps({
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": "HTML",
+        })
+        req = urllib2.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            resp = urllib2.urlopen(req, timeout=10)
+            if resp.getcode() == 200:
+                logger.info("Telegram alert sent to chat %s", chat_id)
+            else:
+                logger.error("Telegram API returned status %d for chat %s", resp.getcode(), chat_id)
+            resp.close()
+        except urllib2.URLError as exc:
+            logger.error("Failed to send Telegram alert to chat %s: %s", chat_id, exc)
 
 
 def _build_message(breaches, data, timestamp):

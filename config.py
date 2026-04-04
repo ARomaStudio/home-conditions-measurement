@@ -25,12 +25,18 @@ THRESHOLDS = {
 ALERT_COOLDOWN_SECONDS = 3600   # 1 hour
 
 # --- Telegram ---
-# Set via environment variables:
+# Bot token via environment variable:
 #   export TELEGRAM_BOT_TOKEN="123456:ABC-your-token"
-#   export TELEGRAM_CHAT_ID="your-chat-id"
 #
-# How to get these:
+# Add all recipient chat IDs to the list below.
+# You can also set a single ID via env var TELEGRAM_CHAT_ID (for backwards compat).
+#
+# How to find a chat ID:
 #   1. Message @BotFather on Telegram -> /newbot -> copy the token
 #   2. Message your new bot, then open:
 #      https://api.telegram.org/bot<TOKEN>/getUpdates
 #      and copy the "id" field from the "chat" object
+TELEGRAM_CHAT_IDS = [
+     "282730509",
+     "479506574",
+]

@@ -15,6 +15,7 @@ if not hasattr(functools, 'lru_cache'):
     functools.lru_cache = lru_cache
 
 import io
+import json
 import logging
 import os
 import sqlite3
@@ -45,68 +46,75 @@ CHART_HOURS = 8
 # Telegram helpers
 # ---------------------------------------------------------------------------
 
-def _telegram_token_and_chat():
+def _get_token():
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
-    if not token or not chat_id:
-        logger.error("TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set.")
+    if not token:
+        logger.error("TELEGRAM_BOT_TOKEN not set.")
         sys.exit(1)
-    return token, chat_id
+    return token
+
+
+def _get_chat_ids():
+    ids = list(config.TELEGRAM_CHAT_IDS)
+    env_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if env_id and env_id not in ids:
+        ids.append(env_id)
+    if not ids:
+        logger.error("No chat IDs configured. Set TELEGRAM_CHAT_ID or add to config.TELEGRAM_CHAT_IDS.")
+        sys.exit(1)
+    return ids
 
 
 def _send_message(text):
-    token, chat_id = _telegram_token_and_chat()
+    token = _get_token()
     url = "https://api.telegram.org/bot%s/sendMessage" % token
-    import json
-    payload = json.dumps({
-        "chat_id": chat_id,
-        "text": text,
-        "parse_mode": "HTML",
-    })
-    req = urllib2.Request(url, data=payload, headers={"Content-Type": "application/json"})
-    try:
-        resp = urllib2.urlopen(req, timeout=10)
-        resp.close()
-        logger.info("Message sent.")
-    except urllib2.URLError as exc:
-        logger.error("Failed to send message: %s", exc)
+    for chat_id in _get_chat_ids():
+        payload = json.dumps({
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": "HTML",
+        })
+        req = urllib2.Request(url, data=payload, headers={"Content-Type": "application/json"})
+        try:
+            resp = urllib2.urlopen(req, timeout=10)
+            resp.close()
+            logger.info("Message sent to chat %s.", chat_id)
+        except urllib2.URLError as exc:
+            logger.error("Failed to send message to chat %s: %s", chat_id, exc)
 
 
 def _send_photo(image_buf, caption):
-    token, chat_id = _telegram_token_and_chat()
-    boundary = uuid.uuid4().hex
-    b = boundary.encode()
+    token = _get_token()
+    image_data = image_buf.read()
+    url = "https://api.telegram.org/bot%s/sendPhoto" % token
 
-    def field(name, value):
-        return (
+    for chat_id in _get_chat_ids():
+        boundary = uuid.uuid4().hex
+        b = boundary.encode()
+        body = (
             b"--" + b + b"\r\n"
-            b'Content-Disposition: form-data; name="' + name.encode() + b'"\r\n\r\n'
-            + value.encode() + b"\r\n"
-        )
-
-    body = (
-        field("chat_id", chat_id)
-        + field("caption", caption)
-        + (
-            b"--" + b + b"\r\n"
+            b'Content-Disposition: form-data; name="chat_id"\r\n\r\n'
+            + chat_id.encode() + b"\r\n"
+            + b"--" + b + b"\r\n"
+            b'Content-Disposition: form-data; name="caption"\r\n\r\n'
+            + caption.encode() + b"\r\n"
+            + b"--" + b + b"\r\n"
             b'Content-Disposition: form-data; name="photo"; filename="chart.png"\r\n'
             b"Content-Type: image/png\r\n\r\n"
-            + image_buf.read() + b"\r\n"
+            + image_data + b"\r\n"
+            + b"--" + b + b"--\r\n"
         )
-        + b"--" + b + b"--\r\n"
-    )
 
-    url = "https://api.telegram.org/bot%s/sendPhoto" % token
-    req = urllib2.Request(
-        url, data=body,
-        headers={"Content-Type": "multipart/form-data; boundary=%s" % boundary},
-    )
-    try:
-        resp = urllib2.urlopen(req, timeout=30)
-        resp.close()
-        logger.info("Chart sent: %s", caption)
-    except urllib2.URLError as exc:
-        logger.error("Failed to send chart: %s", exc)
+        req = urllib2.Request(
+            url, data=body,
+            headers={"Content-Type": "multipart/form-data; boundary=%s" % boundary},
+        )
+        try:
+            resp = urllib2.urlopen(req, timeout=30)
+            resp.close()
+            logger.info("Chart sent to chat %s: %s", chat_id, caption)
+        except urllib2.URLError as exc:
+            logger.error("Failed to send chart to chat %s: %s", chat_id, exc)
 
 
 # ---------------------------------------------------------------------------
@@ -126,7 +134,7 @@ def read_current():
 
 
 def send_current(data):
-    now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     text = (
         "<b>Air Quality - Current Reading</b>\n"
         "%s\n"
@@ -139,21 +147,11 @@ def send_current(data):
         "<b>Standard (CF=1):</b>\n"
         "  PM1.0 : %d ug/m3\n"
         "  PM2.5 : %d ug/m3\n"
-        "  PM10  : %d ug/m3\n"
-        "\n"
-        "<b>Particle counts per 0.1 L:</b>\n"
-        "  &gt;0.3 um : %d\n"
-        "  &gt;0.5 um : %d\n"
-        "  &gt;1.0 um : %d\n"
-        "  &gt;2.5 um : %d\n"
-        "  &gt;5.0 um : %d\n"
-        "  &gt;10  um : %d"
+        "  PM10  : %d ug/m3"
     ) % (
         now,
         data.pm1_0_atm, data.pm2_5_atm, data.pm10_atm,
         data.pm1_0_std, data.pm2_5_std, data.pm10_std,
-        data.particles_0_3um, data.particles_0_5um, data.particles_1_0um,
-        data.particles_2_5um, data.particles_5_0um, data.particles_10um,
     )
     _send_message(text)
 
