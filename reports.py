@@ -13,7 +13,7 @@ import urllib.error
 from datetime import datetime, timezone, timedelta
 
 import matplotlib
-matplotlib.use("Agg")   # non-interactive — no display needed on the Pi
+matplotlib.use("Agg")   # non-interactive - no display needed on the Pi
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 
@@ -32,7 +32,7 @@ REPORT_HOURS = (8, 20)
 def is_report_due(last_sent: dict[int, str], now: datetime) -> bool:
     """
     Return True if a report should be sent right now.
-    `last_sent` maps hour → ISO date string of the last send for that slot.
+    `last_sent` maps hour -> ISO date string of the last send for that slot.
     """
     if now.hour not in REPORT_HOURS:
         return False
@@ -44,11 +44,11 @@ def generate_and_send(now: datetime) -> None:
     """Build and send the three PM charts. Called when a report is due."""
     rows = _fetch_last_12h()
     if not rows:
-        logger.warning("Report skipped — no data in the last 12 hours.")
+        logger.warning("Report skipped - no data in the last 12 hours.")
         return
 
     timestamps, pm1_0, pm2_5, pm10 = _unpack(rows)
-    period_label = f"{(now - timedelta(hours=12)).strftime('%H:%M')}–{now.strftime('%H:%M')}"
+    period_label = f"{(now - timedelta(hours=12)).strftime('%H:%M')}-{now.strftime('%H:%M')}"
 
     charts = [
         ("PM1.0", "Ultrafine particles (PM1.0)", pm1_0, config.THRESHOLDS["pm1_0_atm"], "#4C72B0"),
@@ -57,7 +57,7 @@ def generate_and_send(now: datetime) -> None:
     ]
 
     for short_name, full_name, values, threshold, color in charts:
-        caption = f"{full_name} — last 12 h ({period_label})"
+        caption = f"{full_name} - last 12 h ({period_label})"
         image_buf = _make_chart(full_name, timestamps, values, threshold, color)
         _send_photo(image_buf, caption)
         logger.info("Report chart sent: %s", short_name)
@@ -119,13 +119,13 @@ def _make_chart(
     # WHO optimal threshold line
     ax.axhline(
         threshold, color="red", linewidth=1.2,
-        linestyle="--", label=f"WHO limit ({threshold} μg/m³)",
+        linestyle="--", label=f"WHO limit ({threshold} ug/m3)",
     )
 
     # Axes labels and title
     ax.set_title(title, fontsize=13, fontweight="bold", pad=10)
     ax.set_xlabel("Time", fontsize=10)
-    ax.set_ylabel("μg/m³", fontsize=10)
+    ax.set_ylabel("ug/m3", fontsize=10)
 
     # X-axis: show HH:MM ticks
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M"))

@@ -2,8 +2,8 @@
 Telegram alerts for threshold breaches.
 
 Credentials are read from environment variables:
-  TELEGRAM_BOT_TOKEN  — token from @BotFather
-  TELEGRAM_CHAT_ID    — your personal or group chat ID
+  TELEGRAM_BOT_TOKEN  - token from @BotFather
+  TELEGRAM_CHAT_ID    - your personal or group chat ID
 
 A per-metric cooldown (config.ALERT_COOLDOWN_SECONDS) prevents
 repeated messages while the sensor stays above the threshold.
@@ -117,26 +117,26 @@ def _build_message(
     ts_str = timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
 
     breach_lines = "\n".join(
-        f"  • <b>{_METRIC_LABELS[key]}</b>: {value} μg/m³  (limit: {threshold} μg/m³)"
+        f"  - <b>{_METRIC_LABELS[key]}</b>: {value} ug/m3  (limit: {threshold} ug/m3)"
         for key, value, threshold in breaches
     )
 
     return (
-        f"<b>Air Quality Alert</b> — {ts_str}\n"
+        f"<b>Air Quality Alert</b> - {ts_str}\n"
         f"\n"
         f"Threshold exceeded:\n"
         f"{breach_lines}\n"
         f"\n"
         f"<b>Full reading:</b>\n"
-        f"  PM1.0 std/atm: {data.pm1_0_std} / {data.pm1_0_atm} μg/m³\n"
-        f"  PM2.5 std/atm: {data.pm2_5_std} / {data.pm2_5_atm} μg/m³\n"
-        f"  PM10  std/atm: {data.pm10_std} / {data.pm10_atm} μg/m³\n"
+        f"  PM1.0 std/atm: {data.pm1_0_std} / {data.pm1_0_atm} ug/m3\n"
+        f"  PM2.5 std/atm: {data.pm2_5_std} / {data.pm2_5_atm} ug/m3\n"
+        f"  PM10  std/atm: {data.pm10_std} / {data.pm10_atm} ug/m3\n"
         f"\n"
         f"  Particles per 0.1 L:\n"
-        f"    &gt;0.3 μm: {data.particles_0_3um}\n"
-        f"    &gt;0.5 μm: {data.particles_0_5um}\n"
-        f"    &gt;1.0 μm: {data.particles_1_0um}\n"
-        f"    &gt;2.5 μm: {data.particles_2_5um}\n"
-        f"    &gt;5.0 μm: {data.particles_5_0um}\n"
-        f"    &gt;10  μm: {data.particles_10um}"
+        f"    &gt;0.3 um: {data.particles_0_3um}\n"
+        f"    &gt;0.5 um: {data.particles_0_5um}\n"
+        f"    &gt;1.0 um: {data.particles_1_0um}\n"
+        f"    &gt;2.5 um: {data.particles_2_5um}\n"
+        f"    &gt;5.0 um: {data.particles_5_0um}\n"
+        f"    &gt;10  um: {data.particles_10um}"
     )

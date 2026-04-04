@@ -6,18 +6,18 @@ Schema
 measurements
   id            INTEGER  PK autoincrement
   timestamp     TEXT     ISO-8601 UTC, indexed
-  pm1_0_std     INTEGER  μg/m³  standard (CF=1)
-  pm2_5_std     INTEGER  μg/m³  standard
-  pm10_std      INTEGER  μg/m³  standard
-  pm1_0_atm     INTEGER  μg/m³  atmospheric
-  pm2_5_atm     INTEGER  μg/m³  atmospheric
-  pm10_atm      INTEGER  μg/m³  atmospheric
-  p_0_3um       INTEGER  particles >0.3 μm per 0.1 L
-  p_0_5um       INTEGER  particles >0.5 μm per 0.1 L
-  p_1_0um       INTEGER  particles >1.0 μm per 0.1 L
-  p_2_5um       INTEGER  particles >2.5 μm per 0.1 L
-  p_5_0um       INTEGER  particles >5.0 μm per 0.1 L
-  p_10um        INTEGER  particles >10  μm per 0.1 L
+  pm1_0_std     INTEGER  ug/m3  standard (CF=1)
+  pm2_5_std     INTEGER  ug/m3  standard
+  pm10_std      INTEGER  ug/m3  standard
+  pm1_0_atm     INTEGER  ug/m3  atmospheric
+  pm2_5_atm     INTEGER  ug/m3  atmospheric
+  pm10_atm      INTEGER  ug/m3  atmospheric
+  p_0_3um       INTEGER  particles >0.3 um per 0.1 L
+  p_0_5um       INTEGER  particles >0.5 um per 0.1 L
+  p_1_0um       INTEGER  particles >1.0 um per 0.1 L
+  p_2_5um       INTEGER  particles >2.5 um per 0.1 L
+  p_5_0um       INTEGER  particles >5.0 um per 0.1 L
+  p_10um        INTEGER  particles >10  um per 0.1 L
 """
 
 import sqlite3

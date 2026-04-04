@@ -1,23 +1,23 @@
 """
-Home Conditions Measurement — PMS5003 poller.
+Home Conditions Measurement - PMS5003 poller.
 
 Reads the sensor every POLL_INTERVAL_SECONDS, stores every reading in
 SQLite, purges records older than RETENTION_DAYS, sends Telegram alerts
 when thresholds are exceeded, and sends three 12-hour charts at 08:00
 and 20:00 local time.
 
-Wiring (sensor → Raspberry Pi GPIO header):
-  VCC   → Pin 2  (5 V)
-  GND   → Pin 6  (GND)
-  TX    → Pin 10 (GPIO 15 / UART RX)
-  RX    → Pin 8  (GPIO 14 / UART TX)  [optional — not needed for read-only]
-  SET   → Pin 2  (5 V)                [continuous mode]
-  RESET → Pin 2  (5 V)
+Wiring (sensor -> Raspberry Pi GPIO header):
+  VCC   -> Pin 2  (5 V)
+  GND   -> Pin 6  (GND)
+  TX    -> Pin 10 (GPIO 15 / UART RX)
+  RX    -> Pin 8  (GPIO 14 / UART TX)  [optional - not needed for read-only]
+  SET   -> Pin 2  (5 V)                [continuous mode]
+  RESET -> Pin 2  (5 V)
 
 Enable UART on Raspberry Pi OS:
-  sudo raspi-config → Interface Options → Serial Port
-    login shell over serial → No
-    serial port hardware enabled → Yes
+  sudo raspi-config -> Interface Options -> Serial Port
+    login shell over serial -> No
+    serial port hardware enabled -> Yes
   Then reboot.
 
 Set Telegram credentials before running:
@@ -42,7 +42,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-PURGE_EVERY_N_READINGS = 60   # DB cleanup once per hour (60 × 1 min)
+PURGE_EVERY_N_READINGS = 60   # DB cleanup once per hour (60 x 1 min)
 
 
 def main() -> None:
@@ -66,7 +66,7 @@ def main() -> None:
     with PMS5003(port=config.SERIAL_PORT, baudrate=config.SERIAL_BAUDRATE) as sensor:
         while True:
             loop_start = time.monotonic()
-            now = datetime.now()   # local time — used for report scheduling
+            now = datetime.now()   # local time - used for report scheduling
 
             # --- Sensor reading ---
             try:
@@ -75,7 +75,7 @@ def main() -> None:
 
                 database.save(data)
                 logger.info(
-                    "[#%d] PM1.0=%d  PM2.5=%d  PM10=%d μg/m³ (atm)",
+                    "[#%d] PM1.0=%d  PM2.5=%d  PM10=%d ug/m3 (atm)",
                     reading_count, data.pm1_0_atm, data.pm2_5_atm, data.pm10_atm,
                 )
 

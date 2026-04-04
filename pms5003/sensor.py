@@ -7,18 +7,18 @@ Data frame: 32 bytes total
 Frame layout (all multi-byte values are big-endian):
   Byte  0-1  : Start bytes 0x42, 0x4D
   Byte  2-3  : Frame length (28 bytes of data + 2 checksum = 30, but field = 28)
-  Byte  4-5  : PM1.0  standard particle  [μg/m³]
-  Byte  6-7  : PM2.5  standard particle  [μg/m³]
-  Byte  8-9  : PM10   standard particle  [μg/m³]
-  Byte 10-11 : PM1.0  atmospheric        [μg/m³]
-  Byte 12-13 : PM2.5  atmospheric        [μg/m³]
-  Byte 14-15 : PM10   atmospheric        [μg/m³]
-  Byte 16-17 : Particles >0.3 μm per 0.1 L
-  Byte 18-19 : Particles >0.5 μm per 0.1 L
-  Byte 20-21 : Particles >1.0 μm per 0.1 L
-  Byte 22-23 : Particles >2.5 μm per 0.1 L
-  Byte 24-25 : Particles >5.0 μm per 0.1 L
-  Byte 26-27 : Particles >10  μm per 0.1 L
+  Byte  4-5  : PM1.0  standard particle  [ug/m3]
+  Byte  6-7  : PM2.5  standard particle  [ug/m3]
+  Byte  8-9  : PM10   standard particle  [ug/m3]
+  Byte 10-11 : PM1.0  atmospheric        [ug/m3]
+  Byte 12-13 : PM2.5  atmospheric        [ug/m3]
+  Byte 14-15 : PM10   atmospheric        [ug/m3]
+  Byte 16-17 : Particles >0.3 um per 0.1 L
+  Byte 18-19 : Particles >0.5 um per 0.1 L
+  Byte 20-21 : Particles >1.0 um per 0.1 L
+  Byte 22-23 : Particles >2.5 um per 0.1 L
+  Byte 24-25 : Particles >5.0 um per 0.1 L
+  Byte 26-27 : Particles >10  um per 0.1 L
   Byte 28-29 : Reserved
   Byte 30-31 : Checksum (sum of all preceding bytes)
 """
@@ -39,11 +39,11 @@ class PMS5003Data:
     """All data fields returned by a single PMS5003 measurement frame."""
 
     __slots__ = (
-        # Standard (CF=1) concentrations — for factory calibration / indoor use
+        # Standard (CF=1) concentrations - for factory calibration / indoor use
         "pm1_0_std",
         "pm2_5_std",
         "pm10_std",
-        # Atmospheric environment concentrations — for real-world outdoor monitoring
+        # Atmospheric environment concentrations - for real-world outdoor monitoring
         "pm1_0_atm",
         "pm2_5_atm",
         "pm10_atm",
@@ -80,20 +80,20 @@ class PMS5003Data:
         lines = [
             "PMS5003 Reading",
             "--- Concentration (standard, CF=1) ---",
-            f"  PM1.0 : {self.pm1_0_std:>5} μg/m³",
-            f"  PM2.5 : {self.pm2_5_std:>5} μg/m³",
-            f"  PM10  : {self.pm10_std:>5} μg/m³",
+            f"  PM1.0 : {self.pm1_0_std:>5} ug/m3",
+            f"  PM2.5 : {self.pm2_5_std:>5} ug/m3",
+            f"  PM10  : {self.pm10_std:>5} ug/m3",
             "--- Concentration (atmospheric) ------",
-            f"  PM1.0 : {self.pm1_0_atm:>5} μg/m³",
-            f"  PM2.5 : {self.pm2_5_atm:>5} μg/m³",
-            f"  PM10  : {self.pm10_atm:>5} μg/m³",
+            f"  PM1.0 : {self.pm1_0_atm:>5} ug/m3",
+            f"  PM2.5 : {self.pm2_5_atm:>5} ug/m3",
+            f"  PM10  : {self.pm10_atm:>5} ug/m3",
             "--- Particle counts per 0.1 L --------",
-            f"  >0.3 μm : {self.particles_0_3um}",
-            f"  >0.5 μm : {self.particles_0_5um}",
-            f"  >1.0 μm : {self.particles_1_0um}",
-            f"  >2.5 μm : {self.particles_2_5um}",
-            f"  >5.0 μm : {self.particles_5_0um}",
-            f"  >10  μm : {self.particles_10um}",
+            f"  >0.3 um : {self.particles_0_3um}",
+            f"  >0.5 um : {self.particles_0_5um}",
+            f"  >1.0 um : {self.particles_1_0um}",
+            f"  >2.5 um : {self.particles_2_5um}",
+            f"  >5.0 um : {self.particles_5_0um}",
+            f"  >10  um : {self.particles_10um}",
         ]
         return "\n".join(lines)
 
@@ -190,5 +190,5 @@ class PMS5003:
             particles_2_5um=values[9],
             particles_5_0um=values[10],
             particles_10um=values[11],
-            # values[12] is the reserved field — not exposed
+            # values[12] is the reserved field - not exposed
         )
