@@ -139,19 +139,12 @@ def send_current(data):
         "<b>Air Quality - Current Reading</b>\n"
         "%s\n"
         "\n"
-        "<b>Atmospheric concentrations:</b>\n"
-        "  PM1.0 : %d ug/m3\n"
-        "  PM2.5 : %d ug/m3\n"
-        "  PM10  : %d ug/m3\n"
-        "\n"
-        "<b>Standard (CF=1):</b>\n"
         "  PM1.0 : %d ug/m3\n"
         "  PM2.5 : %d ug/m3\n"
         "  PM10  : %d ug/m3"
     ) % (
         now,
         data.pm1_0_atm, data.pm2_5_atm, data.pm10_atm,
-        data.pm1_0_std, data.pm2_5_std, data.pm10_std,
     )
     _send_message(text)
 
