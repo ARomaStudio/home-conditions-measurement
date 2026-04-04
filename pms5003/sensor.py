@@ -35,7 +35,7 @@ class PMS5003Error(Exception):
     pass
 
 
-class PMS5003Data:
+class PMS5003Data(object):
     """All data fields returned by a single PMS5003 measurement frame."""
 
     __slots__ = (
@@ -80,25 +80,25 @@ class PMS5003Data:
         lines = [
             "PMS5003 Reading",
             "--- Concentration (standard, CF=1) ---",
-            f"  PM1.0 : {self.pm1_0_std:>5} ug/m3",
-            f"  PM2.5 : {self.pm2_5_std:>5} ug/m3",
-            f"  PM10  : {self.pm10_std:>5} ug/m3",
+            "  PM1.0 : %5d ug/m3" % self.pm1_0_std,
+            "  PM2.5 : %5d ug/m3" % self.pm2_5_std,
+            "  PM10  : %5d ug/m3" % self.pm10_std,
             "--- Concentration (atmospheric) ------",
-            f"  PM1.0 : {self.pm1_0_atm:>5} ug/m3",
-            f"  PM2.5 : {self.pm2_5_atm:>5} ug/m3",
-            f"  PM10  : {self.pm10_atm:>5} ug/m3",
+            "  PM1.0 : %5d ug/m3" % self.pm1_0_atm,
+            "  PM2.5 : %5d ug/m3" % self.pm2_5_atm,
+            "  PM10  : %5d ug/m3" % self.pm10_atm,
             "--- Particle counts per 0.1 L --------",
-            f"  >0.3 um : {self.particles_0_3um}",
-            f"  >0.5 um : {self.particles_0_5um}",
-            f"  >1.0 um : {self.particles_1_0um}",
-            f"  >2.5 um : {self.particles_2_5um}",
-            f"  >5.0 um : {self.particles_5_0um}",
-            f"  >10  um : {self.particles_10um}",
+            "  >0.3 um : %d" % self.particles_0_3um,
+            "  >0.5 um : %d" % self.particles_0_5um,
+            "  >1.0 um : %d" % self.particles_1_0um,
+            "  >2.5 um : %d" % self.particles_2_5um,
+            "  >5.0 um : %d" % self.particles_5_0um,
+            "  >10  um : %d" % self.particles_10um,
         ]
         return "\n".join(lines)
 
 
-class PMS5003:
+class PMS5003(object):
     """
     Driver for the PMS5003 particulate matter sensor.
 
@@ -108,10 +108,10 @@ class PMS5003:
         timeout:  Read timeout in seconds (default 2)
     """
 
-    def __init__(self, port: str = "/dev/ttyAMA0", baudrate: int = 9600, timeout: float = 2.0):
+    def __init__(self, port="/dev/ttyAMA0", baudrate=9600, timeout=2.0):
         self._serial = serial.Serial(port, baudrate=baudrate, timeout=timeout)
 
-    def read(self) -> PMS5003Data:
+    def read(self):
         """
         Read one measurement frame from the sensor.
 
@@ -134,7 +134,7 @@ class PMS5003:
     # Internal helpers
     # ------------------------------------------------------------------
 
-    def _read_frame(self) -> bytes:
+    def _read_frame(self):
         """Scan the byte stream until a valid 32-byte frame is found."""
         while True:
             # Synchronise: wait for the first start byte
@@ -154,23 +154,25 @@ class PMS5003:
             # Read the remaining 30 bytes
             rest = self._serial.read(30)
             if len(rest) < 30:
-                raise PMS5003Error(f"Short frame: expected 30 more bytes, got {len(rest)}")
+                raise PMS5003Error(
+                    "Short frame: expected 30 more bytes, got %d" % len(rest)
+                )
 
             frame = FRAME_MAGIC + rest
             return frame
 
     @staticmethod
-    def _parse_frame(frame: bytes) -> PMS5003Data:
+    def _parse_frame(frame):
         """Unpack and validate a 32-byte frame."""
         if len(frame) != FRAME_LENGTH:
-            raise PMS5003Error(f"Invalid frame length: {len(frame)}")
+            raise PMS5003Error("Invalid frame length: %d" % len(frame))
 
         # Checksum covers bytes 0..29
-        checksum_calc = sum(frame[:30])
-        checksum_recv = (frame[30] << 8) | frame[31]
+        checksum_calc = sum(bytearray(frame[:30]))
+        checksum_recv = (ord(frame[30]) << 8) | ord(frame[31])
         if checksum_calc != checksum_recv:
             raise PMS5003Error(
-                f"Checksum mismatch: calculated {checksum_calc}, received {checksum_recv}"
+                "Checksum mismatch: calculated %d, received %d" % (checksum_calc, checksum_recv)
             )
 
         # Unpack 13 big-endian unsigned shorts starting at byte 4

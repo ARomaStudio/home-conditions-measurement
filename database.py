@@ -21,19 +21,23 @@ measurements
 """
 
 import sqlite3
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta
 
 import config
 from pms5003 import PMS5003Data
 
 
-def _connect(path: str) -> sqlite3.Connection:
+def _utc_now_str():
+    return datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S") + "+00:00"
+
+
+def _connect(path):
     conn = sqlite3.connect(path)
     conn.execute("PRAGMA journal_mode=WAL")   # safe for concurrent reads
     return conn
 
 
-def init_db(path: str = config.DB_PATH) -> None:
+def init_db(path=config.DB_PATH):
     """Create the table and index if they do not exist yet."""
     with _connect(path) as conn:
         conn.execute("""
@@ -59,9 +63,9 @@ def init_db(path: str = config.DB_PATH) -> None:
         """)
 
 
-def save(data: PMS5003Data, path: str = config.DB_PATH) -> None:
+def save(data, path=config.DB_PATH):
     """Insert one reading with the current UTC timestamp."""
-    ts = datetime.now(timezone.utc).isoformat()
+    ts = _utc_now_str()
     with _connect(path) as conn:
         conn.execute(
             """
@@ -82,14 +86,14 @@ def save(data: PMS5003Data, path: str = config.DB_PATH) -> None:
         )
 
 
-def purge_old_records(path: str = config.DB_PATH) -> int:
+def purge_old_records(path=config.DB_PATH):
     """
     Delete records older than RETENTION_DAYS.
     Returns the number of rows deleted.
     """
     cutoff = (
-        datetime.now(timezone.utc) - timedelta(days=config.RETENTION_DAYS)
-    ).isoformat()
+        datetime.utcnow() - timedelta(days=config.RETENTION_DAYS)
+    ).strftime("%Y-%m-%dT%H:%M:%S") + "+00:00"
     with _connect(path) as conn:
         cursor = conn.execute(
             "DELETE FROM measurements WHERE timestamp < ?", (cutoff,)

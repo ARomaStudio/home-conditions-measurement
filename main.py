@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 PURGE_EVERY_N_READINGS = 60   # DB cleanup once per hour (60 x 1 min)
 
 
-def main() -> None:
+def main():
     logger.info("Initialising database at '%s'", config.DB_PATH)
     database.init_db()
 
@@ -56,16 +56,15 @@ def main() -> None:
         "Poll interval: %ds  |  Retention: %d days  |  Reports at: %s",
         config.POLL_INTERVAL_SECONDS,
         config.RETENTION_DAYS,
-        ", ".join(f"{h:02d}:00" for h in reports.REPORT_HOURS),
+        ", ".join("%02d:00" % h for h in reports.REPORT_HOURS),
     )
 
     reading_count = 0
-    # Tracks which report slots have already been sent today: {hour: "YYYY-MM-DD"}
-    report_sent: dict[int, str] = {}
+    report_sent = {}
 
     with PMS5003(port=config.SERIAL_PORT, baudrate=config.SERIAL_BAUDRATE) as sensor:
         while True:
-            loop_start = time.monotonic()
+            loop_start = time.time()
             now = datetime.now()   # local time - used for report scheduling
 
             # --- Sensor reading ---
@@ -98,8 +97,10 @@ def main() -> None:
                 except Exception as exc:
                     logger.error("Report generation failed: %s", exc)
 
-            elapsed = time.monotonic() - loop_start
-            time.sleep(max(0.0, config.POLL_INTERVAL_SECONDS - elapsed))
+            elapsed = time.time() - loop_start
+            sleep_time = config.POLL_INTERVAL_SECONDS - elapsed
+            if sleep_time > 0:
+                time.sleep(sleep_time)
 
 
 if __name__ == "__main__":

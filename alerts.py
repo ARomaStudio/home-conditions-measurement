@@ -11,18 +11,16 @@ repeated messages while the sensor stays above the threshold.
 
 import os
 import logging
-import urllib.request
-import urllib.parse
-import urllib.error
+import urllib2
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 
 import config
 from pms5003 import PMS5003Data
 
 logger = logging.getLogger(__name__)
 
-_last_alert_sent: dict[str, datetime] = {}
+_last_alert_sent = {}
 
 _METRIC_LABELS = {
     "pm1_0_atm": "PM1.0 (atmospheric)",
@@ -31,7 +29,7 @@ _METRIC_LABELS = {
 }
 
 
-def check_and_alert(data: PMS5003Data) -> None:
+def check_and_alert(data):
     """
     Compare the reading against thresholds and send a Telegram message for
     any metric that is over the limit and outside the cooldown window.
@@ -43,7 +41,7 @@ def check_and_alert(data: PMS5003Data) -> None:
     }
 
     breaches = []
-    now = datetime.now(timezone.utc)
+    now = datetime.utcnow()
 
     for key, value in values.items():
         threshold = config.THRESHOLDS.get(key)
@@ -70,11 +68,7 @@ def check_and_alert(data: PMS5003Data) -> None:
         _last_alert_sent[key] = now
 
 
-def _send_telegram(
-    breaches: list[tuple[str, float, float]],
-    data: PMS5003Data,
-    timestamp: datetime,
-) -> None:
+def _send_telegram(breaches, data, timestamp):
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID")
 
@@ -85,58 +79,66 @@ def _send_telegram(
         return
 
     text = _build_message(breaches, data, timestamp)
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    url = "https://api.telegram.org/bot%s/sendMessage" % token
     payload = json.dumps({
         "chat_id": chat_id,
         "text": text,
         "parse_mode": "HTML",
-    }).encode()
+    })
 
-    req = urllib.request.Request(
+    req = urllib2.Request(
         url,
         data=payload,
         headers={"Content-Type": "application/json"},
-        method="POST",
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            if resp.status == 200:
-                logger.info("Telegram alert sent to chat %s", chat_id)
-            else:
-                logger.error("Telegram API returned status %d", resp.status)
-    except urllib.error.URLError as exc:
+        resp = urllib2.urlopen(req, timeout=10)
+        if resp.getcode() == 200:
+            logger.info("Telegram alert sent to chat %s", chat_id)
+        else:
+            logger.error("Telegram API returned status %d", resp.getcode())
+        resp.close()
+    except urllib2.URLError as exc:
         logger.error("Failed to send Telegram alert: %s", exc)
 
 
-def _build_message(
-    breaches: list[tuple[str, float, float]],
-    data: PMS5003Data,
-    timestamp: datetime,
-) -> str:
+def _build_message(breaches, data, timestamp):
     ts_str = timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
 
     breach_lines = "\n".join(
-        f"  - <b>{_METRIC_LABELS[key]}</b>: {value} ug/m3  (limit: {threshold} ug/m3)"
+        "  - <b>%s</b>: %s ug/m3  (limit: %s ug/m3)" % (_METRIC_LABELS[key], value, threshold)
         for key, value, threshold in breaches
     )
 
     return (
-        f"<b>Air Quality Alert</b> - {ts_str}\n"
-        f"\n"
-        f"Threshold exceeded:\n"
-        f"{breach_lines}\n"
-        f"\n"
-        f"<b>Full reading:</b>\n"
-        f"  PM1.0 std/atm: {data.pm1_0_std} / {data.pm1_0_atm} ug/m3\n"
-        f"  PM2.5 std/atm: {data.pm2_5_std} / {data.pm2_5_atm} ug/m3\n"
-        f"  PM10  std/atm: {data.pm10_std} / {data.pm10_atm} ug/m3\n"
-        f"\n"
-        f"  Particles per 0.1 L:\n"
-        f"    &gt;0.3 um: {data.particles_0_3um}\n"
-        f"    &gt;0.5 um: {data.particles_0_5um}\n"
-        f"    &gt;1.0 um: {data.particles_1_0um}\n"
-        f"    &gt;2.5 um: {data.particles_2_5um}\n"
-        f"    &gt;5.0 um: {data.particles_5_0um}\n"
-        f"    &gt;10  um: {data.particles_10um}"
+        "<b>Air Quality Alert</b> - %s\n"
+        "\n"
+        "Threshold exceeded:\n"
+        "%s\n"
+        "\n"
+        "<b>Full reading:</b>\n"
+        "  PM1.0 std/atm: %s / %s ug/m3\n"
+        "  PM2.5 std/atm: %s / %s ug/m3\n"
+        "  PM10  std/atm: %s / %s ug/m3\n"
+        "\n"
+        "  Particles per 0.1 L:\n"
+        "    &gt;0.3 um: %s\n"
+        "    &gt;0.5 um: %s\n"
+        "    &gt;1.0 um: %s\n"
+        "    &gt;2.5 um: %s\n"
+        "    &gt;5.0 um: %s\n"
+        "    &gt;10  um: %s"
+    ) % (
+        ts_str,
+        breach_lines,
+        data.pm1_0_std, data.pm1_0_atm,
+        data.pm2_5_std, data.pm2_5_atm,
+        data.pm10_std, data.pm10_atm,
+        data.particles_0_3um,
+        data.particles_0_5um,
+        data.particles_1_0um,
+        data.particles_2_5um,
+        data.particles_5_0um,
+        data.particles_10um,
     )

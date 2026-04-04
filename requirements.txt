@@ -1,2 +1,3 @@
+# Install matplotlib via apt, not pip:
+#   sudo apt-get install python3-matplotlib
 pyserial>=3.5
-matplotlib==2.2.5
