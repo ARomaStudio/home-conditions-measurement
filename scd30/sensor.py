@@ -137,7 +137,7 @@ class SCD30(object):
 # ---------------------------------------------------------------------------
 
 def _crc8(data):
-    """CRC-8, polynomial 0x31, init 0xFF — as specified in SCD30 datasheet."""
+    """CRC-8, polynomial 0x31, init 0xFF - as specified in SCD30 datasheet."""
     crc = 0xFF
     for byte in data:
         crc ^= byte
