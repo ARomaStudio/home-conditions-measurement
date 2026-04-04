@@ -1,8 +1,8 @@
 # Raspberry Pi - install matplotlib via apt (Python 2.7):
-#   sudo apt-get install python-matplotlib
+#   s
 # Raspberry Pi - install matplotlib via apt (Python 3):
 #   sudo apt-get install python3-matplotlib
 # Windows - install via pip:
 #   pip install matplotlib==2.2.5
 pyserial>=3.5
-backports.functools_lru_cache
+functools32

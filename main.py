@@ -25,6 +25,12 @@ Set Telegram credentials before running:
   export TELEGRAM_CHAT_ID="123456789"
 """
 
+# Python 2.7: inject lru_cache into functools so matplotlib can find it
+import functools
+if not hasattr(functools, 'lru_cache'):
+    from functools32 import lru_cache
+    functools.lru_cache = lru_cache
+
 import logging
 import time
 from datetime import datetime
