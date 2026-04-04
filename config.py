@@ -40,3 +40,13 @@ TELEGRAM_CHAT_IDS = [
      "282730509",
      "479506574",
 ]
+
+# --- SCD30 Sensor (CO2, Temperature, Humidity) ---
+SCD30_I2C_BUS = 1  # I2C bus number on Raspberry Pi (1 on all modern Pi models)
+
+# Thresholds based on ASHRAE 62.1, ASHRAE Standard 55, and WHO Housing Guidelines (2018).
+SCD30_THRESHOLDS = {
+    "co2":         {"max": 1000.0},              # ppm  - ASHRAE 62.1 acceptable indoor limit
+    "temperature": {"min": 18.0, "max": 26.0},   # C    - WHO min 18C, ASHRAE 55 max 26C
+    "humidity":    {"min": 30.0, "max": 65.0},   # %RH  - ASHRAE 55 comfort zone
+}

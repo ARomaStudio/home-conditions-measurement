@@ -16,24 +16,30 @@ import json
 from datetime import datetime
 
 import config
-from pms5003 import PMS5003Data
 
 logger = logging.getLogger(__name__)
 
 _last_alert_sent = {}
 
-_METRIC_LABELS = {
+_PM_LABELS = {
     "pm1_0_atm": "PM1.0 (atmospheric)",
     "pm2_5_atm": "PM2.5 (atmospheric)",
     "pm10_atm":  "PM10  (atmospheric)",
 }
 
+_SCD30_LABELS = {
+    "co2":         ("CO2",         "ppm"),
+    "temperature": ("Temperature", "C"),
+    "humidity":    ("Humidity",    "%RH"),
+}
+
+
+# ---------------------------------------------------------------------------
+# PMS5003 alerts
+# ---------------------------------------------------------------------------
 
 def check_and_alert(data):
-    """
-    Compare the reading against thresholds and send a Telegram message for
-    any metric that is over the limit and outside the cooldown window.
-    """
+    """Check PM thresholds and send Telegram alert if any are breached."""
     values = {
         "pm1_0_atm": data.pm1_0_atm,
         "pm2_5_atm": data.pm2_5_atm,
@@ -63,10 +69,63 @@ def check_and_alert(data):
     if not breaches:
         return
 
-    _send_telegram(breaches, data, now)
+    _send_pm_telegram(breaches, data, now)
     for key, _, _ in breaches:
         _last_alert_sent[key] = now
 
+
+# ---------------------------------------------------------------------------
+# SCD30 alerts
+# ---------------------------------------------------------------------------
+
+def check_and_alert_scd30(data):
+    """Check CO2/temperature/humidity thresholds and send alert if breached."""
+    values = {
+        "co2":         data.co2,
+        "temperature": data.temperature,
+        "humidity":    data.humidity,
+    }
+
+    breaches = []
+    now = datetime.utcnow()
+
+    for key, value in values.items():
+        limits = config.SCD30_THRESHOLDS.get(key, {})
+        breach_dir = None
+
+        if "max" in limits and value > limits["max"]:
+            breach_dir = "high"
+            limit_val = limits["max"]
+        elif "min" in limits and value < limits["min"]:
+            breach_dir = "low"
+            limit_val = limits["min"]
+        else:
+            continue
+
+        alert_key = "scd30_" + key
+        last_sent = _last_alert_sent.get(alert_key)
+        if last_sent is not None:
+            elapsed = (now - last_sent).total_seconds()
+            if elapsed < config.ALERT_COOLDOWN_SECONDS:
+                logger.debug(
+                    "SCD30 alert suppressed for %s (cooldown: %.0fs remaining)",
+                    key, config.ALERT_COOLDOWN_SECONDS - elapsed,
+                )
+                continue
+
+        breaches.append((key, value, breach_dir, limit_val))
+
+    if not breaches:
+        return
+
+    _send_scd30_telegram(breaches, data, now)
+    for key, _, _, _ in breaches:
+        _last_alert_sent["scd30_" + key] = now
+
+
+# ---------------------------------------------------------------------------
+# Shared Telegram helpers
+# ---------------------------------------------------------------------------
 
 def _get_chat_ids():
     ids = list(config.TELEGRAM_CHAT_IDS)
@@ -76,30 +135,15 @@ def _get_chat_ids():
     return ids
 
 
-def _send_telegram(breaches, data, timestamp):
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat_ids = _get_chat_ids()
-
-    if not token or not chat_ids:
-        logger.error(
-            "Cannot send alert: TELEGRAM_BOT_TOKEN not set or no chat IDs configured."
-        )
-        return
-
-    text = _build_message(breaches, data, timestamp)
+def _post_message(token, text):
     url = "https://api.telegram.org/bot%s/sendMessage" % token
-
-    for chat_id in chat_ids:
+    for chat_id in _get_chat_ids():
         payload = json.dumps({
             "chat_id": chat_id,
             "text": text,
             "parse_mode": "HTML",
         })
-        req = urllib2.Request(
-            url,
-            data=payload,
-            headers={"Content-Type": "application/json"},
-        )
+        req = urllib2.Request(url, data=payload, headers={"Content-Type": "application/json"})
         try:
             resp = urllib2.urlopen(req, timeout=10)
             if resp.getcode() == 200:
@@ -111,42 +155,62 @@ def _send_telegram(breaches, data, timestamp):
             logger.error("Failed to send Telegram alert to chat %s: %s", chat_id, exc)
 
 
-def _build_message(breaches, data, timestamp):
-    ts_str = timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
+def _send_pm_telegram(breaches, data, timestamp):
+    token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    chat_ids = _get_chat_ids()
+    if not token or not chat_ids:
+        logger.error("Cannot send alert: TELEGRAM_BOT_TOKEN not set or no chat IDs configured.")
+        return
 
+    ts_str = timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
     breach_lines = "\n".join(
-        "  - <b>%s</b>: %s ug/m3  (limit: %s ug/m3)" % (_METRIC_LABELS[key], value, threshold)
+        "  - <b>%s</b>: %s ug/m3  (limit: %s ug/m3)" % (_PM_LABELS[key], value, threshold)
         for key, value, threshold in breaches
     )
-
-    return (
+    text = (
         "<b>Air Quality Alert</b> - %s\n"
         "\n"
         "Threshold exceeded:\n"
         "%s\n"
         "\n"
         "<b>Full reading:</b>\n"
-        "  PM1.0 std/atm: %s / %s ug/m3\n"
-        "  PM2.5 std/atm: %s / %s ug/m3\n"
-        "  PM10  std/atm: %s / %s ug/m3\n"
-        "\n"
-        "  Particles per 0.1 L:\n"
-        "    &gt;0.3 um: %s\n"
-        "    &gt;0.5 um: %s\n"
-        "    &gt;1.0 um: %s\n"
-        "    &gt;2.5 um: %s\n"
-        "    &gt;5.0 um: %s\n"
-        "    &gt;10  um: %s"
+        "  PM1.0: %s ug/m3\n"
+        "  PM2.5: %s ug/m3\n"
+        "  PM10 : %s ug/m3"
     ) % (
-        ts_str,
-        breach_lines,
-        data.pm1_0_std, data.pm1_0_atm,
-        data.pm2_5_std, data.pm2_5_atm,
-        data.pm10_std, data.pm10_atm,
-        data.particles_0_3um,
-        data.particles_0_5um,
-        data.particles_1_0um,
-        data.particles_2_5um,
-        data.particles_5_0um,
-        data.particles_10um,
+        ts_str, breach_lines,
+        data.pm1_0_atm, data.pm2_5_atm, data.pm10_atm,
     )
+    _post_message(token, text)
+
+
+def _send_scd30_telegram(breaches, data, timestamp):
+    token = os.environ.get("TELEGRAM_BOT_TOKEN")
+    chat_ids = _get_chat_ids()
+    if not token or not chat_ids:
+        logger.error("Cannot send SCD30 alert: TELEGRAM_BOT_TOKEN not set or no chat IDs configured.")
+        return
+
+    ts_str = timestamp.strftime("%Y-%m-%d %H:%M:%S UTC")
+    breach_lines = "\n".join(
+        "  - <b>%s</b>: %.1f %s  (%s limit: %.1f %s)" % (
+            _SCD30_LABELS[key][0], value, _SCD30_LABELS[key][1],
+            breach_dir, limit_val, _SCD30_LABELS[key][1],
+        )
+        for key, value, breach_dir, limit_val in breaches
+    )
+    text = (
+        "<b>Environment Alert</b> - %s\n"
+        "\n"
+        "Threshold breached:\n"
+        "%s\n"
+        "\n"
+        "<b>Full reading:</b>\n"
+        "  CO2         : %.1f ppm\n"
+        "  Temperature : %.1f C\n"
+        "  Humidity    : %.1f %%RH"
+    ) % (
+        ts_str, breach_lines,
+        data.co2, data.temperature, data.humidity,
+    )
+    _post_message(token, text)

@@ -1,8 +1,8 @@
-# Raspberry Pi - install matplotlib via apt (Python 2.7):
-#   s
-# Raspberry Pi - install matplotlib via apt (Python 3):
-#   sudo apt-get install python3-matplotlib
-# Windows - install via pip:
+# Raspberry Pi - install matplotlib and smbus via apt (Python 2.7):
+#   sudo apt-get install python-matplotlib python-smbus
+# Raspberry Pi - install matplotlib and smbus via apt (Python 3):
+#   sudo apt-get install python3-matplotlib python3-smbus
+# Windows - install via pip (smbus not needed on Windows):
 #   pip install matplotlib==2.2.5
 pyserial>=3.5
 functools32

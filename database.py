@@ -1,5 +1,5 @@
 """
-SQLite storage for PMS5003 readings.
+SQLite storage for PMS5003 and SCD30 readings.
 
 Schema
 ------
@@ -18,13 +18,19 @@ measurements
   p_2_5um       INTEGER  particles >2.5 um per 0.1 L
   p_5_0um       INTEGER  particles >5.0 um per 0.1 L
   p_10um        INTEGER  particles >10  um per 0.1 L
+
+environment
+  id            INTEGER  PK autoincrement
+  timestamp     TEXT     ISO-8601 UTC, indexed
+  co2           REAL     ppm
+  temperature   REAL     Celsius
+  humidity      REAL     %RH
 """
 
 import sqlite3
 from datetime import datetime, timedelta
 
 import config
-from pms5003 import PMS5003Data
 
 
 def _utc_now_str():
@@ -38,7 +44,7 @@ def _connect(path):
 
 
 def init_db(path=config.DB_PATH):
-    """Create the table and index if they do not exist yet."""
+    """Create tables and indexes if they do not exist yet."""
     with _connect(path) as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS measurements (
@@ -61,10 +67,22 @@ def init_db(path=config.DB_PATH):
         conn.execute("""
             CREATE INDEX IF NOT EXISTS idx_timestamp ON measurements (timestamp)
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS environment (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp   TEXT    NOT NULL,
+                co2         REAL    NOT NULL,
+                temperature REAL    NOT NULL,
+                humidity    REAL    NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS idx_env_timestamp ON environment (timestamp)
+        """)
 
 
 def save(data, path=config.DB_PATH):
-    """Insert one reading with the current UTC timestamp."""
+    """Insert one PMS5003 reading with the current UTC timestamp."""
     ts = _utc_now_str()
     with _connect(path) as conn:
         conn.execute(
@@ -86,16 +104,25 @@ def save(data, path=config.DB_PATH):
         )
 
 
+def save_environment(data, path=config.DB_PATH):
+    """Insert one SCD30 reading with the current UTC timestamp."""
+    ts = _utc_now_str()
+    with _connect(path) as conn:
+        conn.execute(
+            "INSERT INTO environment (timestamp, co2, temperature, humidity) VALUES (?, ?, ?, ?)",
+            (ts, data.co2, data.temperature, data.humidity),
+        )
+
+
 def purge_old_records(path=config.DB_PATH):
     """
-    Delete records older than RETENTION_DAYS.
-    Returns the number of rows deleted.
+    Delete records older than RETENTION_DAYS from both tables.
+    Returns the total number of rows deleted.
     """
     cutoff = (
         datetime.utcnow() - timedelta(days=config.RETENTION_DAYS)
     ).strftime("%Y-%m-%dT%H:%M:%S") + "+00:00"
     with _connect(path) as conn:
-        cursor = conn.execute(
-            "DELETE FROM measurements WHERE timestamp < ?", (cutoff,)
-        )
-        return cursor.rowcount
+        c1 = conn.execute("DELETE FROM measurements WHERE timestamp < ?", (cutoff,))
+        c2 = conn.execute("DELETE FROM environment WHERE timestamp < ?", (cutoff,))
+        return c1.rowcount + c2.rowcount

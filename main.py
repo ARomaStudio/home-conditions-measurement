@@ -1,24 +1,21 @@
 """
-Home Conditions Measurement - PMS5003 poller.
+Home Conditions Measurement - PMS5003 + SCD30 poller.
 
-Reads the sensor every POLL_INTERVAL_SECONDS, stores every reading in
-SQLite, purges records older than RETENTION_DAYS, sends Telegram alerts
-when thresholds are exceeded, and sends three 12-hour charts at 08:00
-and 20:00 local time.
+Reads both sensors every POLL_INTERVAL_SECONDS, stores readings in
+SQLite, sends Telegram alerts when thresholds are exceeded, and sends
+charts at 08:00 and 20:00 local time.
 
-Wiring (sensor -> Raspberry Pi GPIO header):
+PMS5003 wiring (sensor -> Raspberry Pi GPIO header):
   VCC   -> Pin 2  (5 V)
   GND   -> Pin 6  (GND)
   TX    -> Pin 10 (GPIO 15 / UART RX)
-  RX    -> Pin 8  (GPIO 14 / UART TX)  [optional - not needed for read-only]
-  SET   -> Pin 2  (5 V)                [continuous mode]
-  RESET -> Pin 2  (5 V)
+  RX    -> Pin 8  (GPIO 14 / UART TX)
 
-Enable UART on Raspberry Pi OS:
-  sudo raspi-config -> Interface Options -> Serial Port
-    login shell over serial -> No
-    serial port hardware enabled -> Yes
-  Then reboot.
+SCD30 wiring (sensor -> Raspberry Pi GPIO header):
+  VCC -> Pin 1  (3.3V)
+  GND -> Pin 6  (GND)
+  SDA -> Pin 3  (GPIO2)
+  SCL -> Pin 5  (GPIO3)
 
 Set Telegram credentials before running:
   export TELEGRAM_BOT_TOKEN="123456:ABC..."
@@ -40,6 +37,7 @@ import config
 import database
 import reports
 from pms5003 import PMS5003, PMS5003Error
+from scd30 import SCD30, SCD30Error
 
 logging.basicConfig(
     level=logging.INFO,
@@ -49,6 +47,17 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 PURGE_EVERY_N_READINGS = 60   # DB cleanup once per hour (60 x 1 min)
+
+
+def _init_scd30():
+    """Try to initialise the SCD30. Returns the sensor or None if unavailable."""
+    try:
+        sensor = SCD30(bus_num=config.SCD30_I2C_BUS)
+        logger.info("SCD30 initialised on I2C bus %d", config.SCD30_I2C_BUS)
+        return sensor
+    except Exception as exc:
+        logger.warning("SCD30 not available: %s", exc)
+        return None
 
 
 def main():
@@ -67,13 +76,14 @@ def main():
 
     reading_count = 0
     report_sent = {}
+    scd30 = _init_scd30()
 
     with PMS5003(port=config.SERIAL_PORT, baudrate=config.SERIAL_BAUDRATE) as sensor:
         while True:
             loop_start = time.time()
             now = datetime.now()   # local time - used for report scheduling
 
-            # --- Sensor reading ---
+            # --- PMS5003 reading ---
             try:
                 data = sensor.read()
                 reading_count += 1
@@ -83,7 +93,6 @@ def main():
                     "[#%d] PM1.0=%d  PM2.5=%d  PM10=%d ug/m3 (atm)",
                     reading_count, data.pm1_0_atm, data.pm2_5_atm, data.pm10_atm,
                 )
-
                 alerts.check_and_alert(data)
 
                 if reading_count % PURGE_EVERY_N_READINGS == 0:
@@ -92,7 +101,20 @@ def main():
                         logger.info("Purged %d old record(s) from database", deleted)
 
             except PMS5003Error as exc:
-                logger.warning("Sensor read error: %s", exc)
+                logger.warning("PMS5003 read error: %s", exc)
+
+            # --- SCD30 reading ---
+            if scd30 is not None:
+                try:
+                    env = scd30.read()
+                    database.save_environment(env)
+                    logger.info(
+                        "CO2=%.1f ppm  Temp=%.1f C  Humidity=%.1f %%RH",
+                        env.co2, env.temperature, env.humidity,
+                    )
+                    alerts.check_and_alert_scd30(env)
+                except SCD30Error as exc:
+                    logger.warning("SCD30 read error: %s", exc)
 
             # --- Scheduled reports (08:00 and 20:00) ---
             if reports.is_report_due(report_sent, now):
